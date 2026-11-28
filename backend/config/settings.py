@@ -79,6 +79,7 @@ DATABASES = {
 REDIS_URL = env("REDIS_URL")
 
 AUTH_USER_MODEL = "accounts.User"
+SMS_SENDER = "modules.notifications.adapters.fake.FakeSmsSender"
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
