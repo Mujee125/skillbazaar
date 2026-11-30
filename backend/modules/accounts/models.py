@@ -95,3 +95,21 @@ class Account(models.Model):
                 name="ck_account_deactivated_at_matches_status",
             ),
         ]
+
+
+class OtpChallenge(models.Model):
+    """Latest one-time code for a phone. One row per phone, locked while changed."""
+
+    phone_number = models.CharField(max_length=16, unique=True)
+    code_hash = models.CharField(max_length=64)
+    issued_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(phone_number__regex=r"^\+[1-9][0-9]{7,14}$"),
+                name="ck_otp_phone_e164",
+            ),
+        ]
