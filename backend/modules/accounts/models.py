@@ -113,3 +113,23 @@ class OtpChallenge(models.Model):
                 name="ck_otp_phone_e164",
             ),
         ]
+
+
+class OtpWindow(models.Model):
+    """Wrong-code notebook for one (phone, network) pair."""
+
+    phone_number = models.CharField(max_length=16)
+    ip_key = models.CharField(max_length=64)
+    window_started_at = models.DateTimeField()
+    failures = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["phone_number", "ip_key"], name="uq_otpwindow_phone_ip"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(phone_number__regex=r"^\+[1-9][0-9]{7,14}$"),
+                name="ck_otpwindow_phone_e164",
+            ),
+        ]
