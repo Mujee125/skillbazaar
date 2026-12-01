@@ -29,34 +29,34 @@ def _limits(settings, phone=(1000, 600), ip=(1000, 3600), glob=(None, 3600)):
     }
 
 
-def _send_three():
-    for _ in range(3):
+def _send_five():
+    for _ in range(5):
         issue_otp(PHONE, IP)
         age_challenge(PHONE)  # the 60 s gap has passed
 
 
 def test_default_limits_match_the_ticket(settings):
     limits = settings.OTP_REQUEST_LIMITS
-    assert limits["phone"] == {"max": 3, "seconds": 600}
+    assert limits["phone"] == {"max": 5, "seconds": 3600}
     assert limits["ip"] == {"max": 40, "seconds": 3600}
-    assert limits["global"]["max"] is None  # off until the PO gives a number
+    assert limits["global"]["max"] == 5000  # PO decision
 
 
-def test_fourth_code_in_ten_minutes_is_refused(sender):
-    _send_three()
+def test_sixth_code_in_an_hour_is_refused(sender):
+    _send_five()
     with pytest.raises(OtpRateLimited) as info:
         issue_otp(PHONE, IP)
     assert info.value.scope == "phone"
-    assert 1 <= info.value.retry_after <= 600
-    assert len(sender.sent) == 3
-    assert OtpRequest.objects.count() == 3
+    assert 1 <= info.value.retry_after <= 3600
+    assert len(sender.sent) == 5
+    assert OtpRequest.objects.count() == 5
 
 
 def test_old_requests_drop_out_of_the_window(sender):
-    _send_three()
-    OtpRequest.objects.update(requested_at=timezone.now() - timedelta(minutes=11))
+    _send_five()
+    OtpRequest.objects.update(requested_at=timezone.now() - timedelta(minutes=61))
     issue_otp(PHONE, IP)
-    assert len(sender.sent) == 4
+    assert len(sender.sent) == 6
 
 
 def test_ip_limit_counts_all_phones(sender, settings):
