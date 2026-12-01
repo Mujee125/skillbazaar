@@ -109,7 +109,7 @@ Each milestone ends in something the client can click. Scope stays the full SRS 
 | M | Name | Client can see | Stories | Status |
 |---|---|---|---|---|
 | M0 | Trust report | Restore works; benchmark result stated honestly | SB-E00-002, 004 (re-pointed), 012 | In progress |
-| M1 | I can log in | OTP login (fake SMS), customer web shell, provider app on a real Android phone, admin login | SB-E01-105, 106, 107, SB-E17-109, 110 | Not started |
+| M1 | I can log in | OTP login (fake SMS), customer web shell, provider app on a real Android phone, admin login | SB-E01-105, 106, 107, SB-E17-109, 110 | In progress, 1 of 5 stories done (SB-E01-105) |
 | M2 | Book and accept | Customer creates a fixed-price job; nearest provider gets an offer and accepts; job reaches ARRIVED with PIN | Catalog, location, dispatch, job state machine, outbox (Sprint 2+, unsized) | Not started |
 | M3 | Finish and pay | AC-01 end to end: completion, cash settlement, ledger and commission, fake digital adapter, review, notifications | Ledger, payments, reviews, notifications (unsized) | Not started |
 | M4 | Real rails | Real SMS, JazzCash/Easypaisa, provider KYC review, SOS, pilot host, restore drill on it | Long-lead items (Section 11), E02, E10, E18 (unsized) | Not started |
@@ -170,9 +170,9 @@ Re-plan 2026-11-24 (PO accepted in principle, reported by the engineer): Sprint 
 | SB-E00-102 | 5 | Config service (JIT: build inside the first story that needs it, not a Sprint 1 commit) |
 | SB-E00-103 | 8 | Transactional outbox (JIT: needed first by M2; Redis-loss recovery from SB-E00-004 moves here) |
 | SB-E00-104 | 5 | Append-only audit log (JIT: build inside the first story that needs it, not a Sprint 1 commit) |
-| SB-E01-105 | 8 | Phone-OTP login (FR-AUTH-02) |
-| SB-E01-106 | 5 | JWT + rotating refresh (FR-AUTH-04) |
-| SB-E01-107 | 5 | RBAC, staff MFA, hardened Django Admin |
+| SB-E01-105 | 8 | Phone-OTP login (FR-AUTH-01, 02, 03, 11), fake SMS. DONE (#36 closed, PRs #33 to #42). Session token is in 106 |
+| SB-E01-106 | 5 | JWT + rotating refresh (FR-AUTH-04); also FR-AUTH-05 sessions and device-loss recovery, FR-AUTH-10 device limits 3 customer, 2 provider (PO 2026-12-01). NEEDS RE-SIZING: 5 pts is the old scope |
+| SB-E01-107 | 5 | RBAC, staff MFA, hardened Django Admin; admin device limit 1 (FR-AUTH-10, PO 2026-12-01) |
 | SB-E00-108 | 2 | Feature flags + kill switches (JIT: build inside the first story that needs it, not a Sprint 1 commit) |
 | SB-E17-109 | 8 | Next.js customer shell, en/ur, RTL |
 | SB-E17-110 | 8 | RN Provider shell |
