@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from modules.notifications.ports import get_sms_sender
 
-from .models import OtpChallenge, OtpRequest, OtpWindow
+from .models import Account, AccountStatus, AccountType, OtpChallenge, OtpRequest, OtpWindow, User
 from .phone import normalize_phone
 
 OTP_LIFETIME = timedelta(minutes=5)
@@ -196,3 +196,25 @@ def issue_otp(raw_phone, client_ip):
         get_sms_sender().send(
             phone, f"Your Skillbazaar code is {code}. It expires in 5 minutes."
         )
+
+
+class AccountNotActive(Exception):
+    """The code was correct, but the user or the account is not active."""
+
+
+def sign_in(raw_phone, code, client_ip, account_type):
+    """Check the code, then return (user, account, created). Creates both on first success.
+    Raises InvalidPhone, ValueError, OtpBlocked, OtpInvalid, AccountNotActive."""
+    if account_type not in AccountType.values:
+        raise ValueError("Unknown account type")  # checked first, so the code is not used up
+    phone = verify_otp(raw_phone, code, client_ip)
+    with transaction.atomic():
+        user = User.objects.select_for_update().filter(phone_number=phone).first()
+        if user is None:
+            user = User.objects.create_user(phone)
+        account, created = Account.objects.get_or_create(
+            user=user, account_type=account_type
+        )
+        if not user.is_active or account.status != AccountStatus.ACTIVE:
+            raise AccountNotActive()
+    return user, account, created
