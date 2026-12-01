@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from modules.notifications.ports import get_sms_sender
 
-from .models import OtpChallenge, OtpWindow
+from .models import OtpChallenge, OtpRequest, OtpWindow
 from .phone import normalize_phone
 
 OTP_LIFETIME = timedelta(minutes=5)
@@ -29,33 +29,6 @@ def hash_code(phone_number, code):
     """Keyed hash. Never store or log the plain code."""
     key = settings.SECRET_KEY.encode()
     return hmac.new(key, f"{phone_number}:{code}".encode(), hashlib.sha256).hexdigest()
-
-
-def issue_otp(raw_phone):
-    """Make a new code for this phone and SMS it. Raises InvalidPhone, OtpTooSoon, SmsDeliveryError."""
-    phone = normalize_phone(raw_phone)
-    now = timezone.now()
-    code = f"{secrets.randbelow(1_000_000):06d}"
-    fields = {
-        "code_hash": hash_code(phone, code),
-        "issued_at": now,
-        "expires_at": now + OTP_LIFETIME,
-        "attempts": 0,
-    }
-    with transaction.atomic():
-        challenge, created = OtpChallenge.objects.select_for_update().get_or_create(
-            phone_number=phone, defaults=fields
-        )
-        if not created:
-            wait = challenge.issued_at + RESEND_INTERVAL - now
-            if wait > timedelta(0):
-                raise OtpTooSoon(math.ceil(wait.total_seconds()))
-            for name, value in fields.items():
-                setattr(challenge, name, value)
-            challenge.save()
-        get_sms_sender().send(
-            phone, f"Your Skillbazaar code is {code}. It expires in 5 minutes."
-        )
 
 
 MAX_CODE_ATTEMPTS = 5
@@ -153,3 +126,73 @@ def verify_otp(raw_phone, code, client_ip):
     if outcome == "blocked":
         raise OtpBlocked(retry_after)
     raise OtpInvalid("Wrong or expired code")
+
+
+class OtpRateLimited(Exception):
+    """Too many codes requested. scope is 'phone', 'ip' or 'global'."""
+
+    def __init__(self, scope, retry_after):
+        super().__init__(f"Rate limited ({scope}), retry in {retry_after} s")
+        self.scope = scope
+        self.retry_after = retry_after
+
+
+def _check_limit(scope, queryset, now):
+    """Raise OtpRateLimited if this scope already sent its maximum inside its window.
+    Returns the count in the window, or None when the limit is off."""
+    limit = settings.OTP_REQUEST_LIMITS[scope]
+    cap = limit["max"]
+    if cap is None:
+        return None
+    window = timedelta(seconds=limit["seconds"])
+    recent = queryset.filter(requested_at__gt=now - window)
+    count = recent.count()
+    if count >= cap:
+        # The row that must age out before one more code is allowed.
+        pivot = recent.order_by("-requested_at").values_list("requested_at", flat=True)[
+            max(cap - 1, 0)
+        ]
+        left = math.ceil((pivot + window - now).total_seconds())
+        raise OtpRateLimited(scope, max(left, 1))
+    return count
+
+
+def issue_otp(raw_phone, client_ip):
+    """Make a new code for this phone and SMS it.
+    Raises InvalidPhone, ValueError (bad IP), OtpTooSoon, OtpRateLimited, SmsDeliveryError."""
+    phone = normalize_phone(raw_phone)
+    ip_key = network_key(client_ip)
+    now = timezone.now()
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    fields = {
+        "code_hash": hash_code(phone, code),
+        "issued_at": now,
+        "expires_at": now + OTP_LIFETIME,
+        "attempts": 0,
+    }
+    with transaction.atomic():
+        challenge, created = OtpChallenge.objects.select_for_update().get_or_create(
+            phone_number=phone, defaults=fields
+        )
+        if not created:
+            wait = challenge.issued_at + RESEND_INTERVAL - now
+            if wait > timedelta(0):
+                raise OtpTooSoon(math.ceil(wait.total_seconds()))
+        # Phone count is race-safe (the code row is locked). IP and global counts are
+        # not locked: under heavy parallel load they can overshoot by a few.
+        _check_limit("phone", OtpRequest.objects.filter(phone_number=phone), now)
+        _check_limit("ip", OtpRequest.objects.filter(ip_key=ip_key), now)
+        in_window = _check_limit("global", OtpRequest.objects.all(), now)
+        glob = settings.OTP_REQUEST_LIMITS["global"]
+        if in_window is not None and in_window + 1 >= glob["warn_at"] * glob["max"]:
+            logger.warning(
+                "OTP volume at %s of %s codes per window", in_window + 1, glob["max"]
+            )
+        if not created:
+            for name, value in fields.items():
+                setattr(challenge, name, value)
+            challenge.save()
+        OtpRequest.objects.create(phone_number=phone, ip_key=ip_key, requested_at=now)
+        get_sms_sender().send(
+            phone, f"Your Skillbazaar code is {code}. It expires in 5 minutes."
+        )

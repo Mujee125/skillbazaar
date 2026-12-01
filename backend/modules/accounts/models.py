@@ -133,3 +133,24 @@ class OtpWindow(models.Model):
                 name="ck_otpwindow_phone_e164",
             ),
         ]
+
+
+class OtpRequest(models.Model):
+    """One code really sent. The rows inside a time window are the request counters."""
+
+    phone_number = models.CharField(max_length=16)
+    ip_key = models.CharField(max_length=64)
+    requested_at = models.DateTimeField()
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["phone_number", "requested_at"], name="ix_otpreq_phone_time"),
+            models.Index(fields=["ip_key", "requested_at"], name="ix_otpreq_ip_time"),
+            models.Index(fields=["requested_at"], name="ix_otpreq_time"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(phone_number__regex=r"^\+[1-9][0-9]{7,14}$"),
+                name="ck_otprequest_phone_e164",
+            ),
+        ]

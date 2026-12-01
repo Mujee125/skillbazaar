@@ -95,3 +95,11 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# OTP request limits (task 5): codes really sent inside each window.
+# PO decisions: phone 5 per hour (plus the 60 s gap between codes), ip 40 per hour, global 5000 per hour with a warning at 80 percent. Global must never be None once a real SMS provider is connected.
+OTP_REQUEST_LIMITS = {
+    "phone": {"max": 5, "seconds": 3600},
+    "ip": {"max": 40, "seconds": 3600},
+    "global": {"max": 5000, "seconds": 3600, "warn_at": 0.8},
+}

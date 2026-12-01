@@ -37,7 +37,7 @@ def sent_code(sender):
 
 
 def test_issue_stores_a_hash_and_sends_the_code(sender):
-    issue_otp("0300 1234567")
+    issue_otp("0300 1234567", "198.51.100.1")
     assert len(sender.sent) == 1
     assert sender.sent[0][0] == "+923001234567"
     code = sent_code(sender)
@@ -48,7 +48,7 @@ def test_issue_stores_a_hash_and_sends_the_code(sender):
 
 
 def test_code_is_six_digits_and_expires_in_five_minutes(sender):
-    issue_otp("03001234567")
+    issue_otp("03001234567", "198.51.100.1")
     row = OtpChallenge.objects.get()
     assert re.fullmatch(r"\d{6}", sent_code(sender))
     assert row.expires_at - row.issued_at == OTP_LIFETIME
@@ -56,21 +56,21 @@ def test_code_is_six_digits_and_expires_in_five_minutes(sender):
 
 
 def test_second_request_within_60_seconds_is_refused(sender):
-    issue_otp("03001234567")
+    issue_otp("03001234567", "198.51.100.1")
     before = OtpChallenge.objects.get().code_hash
     with pytest.raises(OtpTooSoon) as err:
-        issue_otp("+923001234567")
+        issue_otp("+923001234567", "198.51.100.1")
     assert 1 <= err.value.retry_after <= 60
     assert len(sender.sent) == 1
     assert OtpChallenge.objects.get().code_hash == before
 
 
 def test_new_code_allowed_after_60_seconds_and_resets_attempts(sender):
-    issue_otp("03001234567")
+    issue_otp("03001234567", "198.51.100.1")
     OtpChallenge.objects.update(
         issued_at=timezone.now() - timedelta(seconds=61), attempts=3
     )
-    issue_otp("03001234567")
+    issue_otp("03001234567", "198.51.100.1")
     row = OtpChallenge.objects.get()
     assert len(sender.sent) == 2
     assert row.attempts == 0
@@ -79,7 +79,7 @@ def test_new_code_allowed_after_60_seconds_and_resets_attempts(sender):
 
 def test_invalid_phone_sends_nothing_and_stores_nothing(sender):
     with pytest.raises(InvalidPhone):
-        issue_otp("0211234567")
+        issue_otp("0211234567", "198.51.100.1")
     assert sender.sent == []
     assert OtpChallenge.objects.count() == 0
 
@@ -87,7 +87,7 @@ def test_invalid_phone_sends_nothing_and_stores_nothing(sender):
 def test_failed_send_leaves_no_timer_behind(settings):
     settings.SMS_SENDER = "modules.accounts.tests.test_otp.BrokenSender"
     with pytest.raises(SmsDeliveryError):
-        issue_otp("03001234567")
+        issue_otp("03001234567", "198.51.100.1")
     assert OtpChallenge.objects.count() == 0
 
 
