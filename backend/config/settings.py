@@ -95,3 +95,11 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# OTP request limits (task 5): codes really sent inside each window.
+# ip: 40 is inside the PO range 30-50, to be confirmed. global: None means OFF until the PO gives a number.
+OTP_REQUEST_LIMITS = {
+    "phone": {"max": 3, "seconds": 600},
+    "ip": {"max": 40, "seconds": 3600},
+    "global": {"max": None, "seconds": 3600, "warn_at": 0.8},
+}

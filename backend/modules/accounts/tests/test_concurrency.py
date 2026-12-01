@@ -33,12 +33,12 @@ def _run_together(job):
 
 
 def test_simultaneous_code_requests_send_one_sms(sender):
-    issue_otp(PHONE)
+    issue_otp(PHONE, "198.51.100.1")
     age_challenge(PHONE)  # the 60 s gap has passed, so one new code is allowed
 
     def request():
         try:
-            issue_otp(PHONE)
+            issue_otp(PHONE, "198.51.100.1")
             return "sent"
         except OtpTooSoon:
             return "refused"
@@ -50,7 +50,7 @@ def test_simultaneous_code_requests_send_one_sms(sender):
 
 
 def test_simultaneous_wrong_guesses_are_all_counted(sender):
-    issue_otp(PHONE)
+    issue_otp(PHONE, "198.51.100.1")
     code = sent_code(sender)
 
     def guess():
