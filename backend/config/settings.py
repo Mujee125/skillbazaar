@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "django.contrib.gis",
     "rest_framework",
     "modules.accounts",
+    "modules.audit",
 ]
 
 MIDDLEWARE = [
