@@ -80,7 +80,13 @@ DATABASES = {
 REDIS_URL = env("REDIS_URL")
 
 AUTH_USER_MODEL = "accounts.User"
-SMS_SENDER = "modules.notifications.adapters.fake.FakeSmsSender"
+FAKE_SMS_SENDER = "modules.notifications.adapters.fake.FakeSmsSender"
+SMS_SENDER = env("SMS_SENDER", FAKE_SMS_SENDER)
+if SMS_SENDER == FAKE_SMS_SENDER and os.environ.get("ALLOW_FAKE_SMS") != "1":
+    raise ImproperlyConfigured(
+        "The fake SMS sender is configured. Set ALLOW_FAKE_SMS=1 for development only; "
+        "production must set SMS_SENDER to a real sender."
+    )
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
